@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0E1512</color>
+    <color name="surface">#17231D</color>
+    <color name="fg">#E3EEE7</color>
+    <color name="muted">#8DA699</color>
+    <color name="line">#27403A</color>
+    <color name="accent">#6FCF9F</color>
+    <color name="accent_fg">#06201A</color>
+    <color name="ring_track">#213630</color>
+    <color name="icon_bg">#2C6E4F</color>
+</resources>
