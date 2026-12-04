@@ -5,168 +5,143 @@
     android:background="@color/bg"
     android:layoutDirection="rtl">
 
-    <ScrollView
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_main" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/line" />
 
         <LinearLayout
+            android:id="@+id/nav"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="20dp">
+            android:layout_height="68dp"
+            android:background="@color/nav_bg"
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/app_name"
-                    android:textColor="@color/fg"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/themeBtn"
-                    style="@style/Chip"
-                    android:text="الثيم" />
-
-                <TextView
-                    android:id="@+id/pocketBtn"
-                    style="@style/Chip"
-                    android:text="وضع الجيب" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/addBtn"
-                    style="@style/Chip"
-                    android:text="+ إضافة ذكر" />
-
-                <TextView
-                    android:id="@+id/libBtn"
-                    style="@style/Chip"
-                    android:text="المكتبة" />
-            </LinearLayout>
-
-            <androidx.viewpager2.widget.ViewPager2
-                android:id="@+id/pager"
-                android:layout_width="match_parent"
-                android:layout_height="350dp"
-                android:layout_marginTop="8dp" />
-
-            <TextView
-                android:id="@+id/dots"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:id="@+id/nav_tasbih"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
-                android:textColor="@color/muted"
-                android:textSize="14sp" />
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/total"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:textColor="@color/muted"
-                android:textSize="14sp" />
+                <FrameLayout
+                    android:layout_width="60dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/nav_pill_bg"
+                    android:duplicateParentState="true">
 
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:fillViewport="true"
-                android:scrollbars="none">
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:duplicateParentState="true"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_nav_tasbih"
+                        android:tint="@color/nav_tint" />
+                </FrameLayout>
 
-                <LinearLayout
-                    android:id="@+id/targetRow"
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
+                    android:layout_marginTop="2dp"
+                    android:duplicateParentState="true"
+                    android:text="المسبحة"
+                    android:textColor="@color/nav_tint"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
-            <TextView
-                android:id="@+id/sessionBtn"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/session_bg"
+            <LinearLayout
+                android:id="@+id/nav_qibla"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:textColor="@color/session_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="60dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/nav_pill_bg"
+                    android:duplicateParentState="true">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:duplicateParentState="true"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_nav_qibla"
+                        android:tint="@color/nav_tint" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:duplicateParentState="true"
+                    android:text="القبلة"
+                    android:textColor="@color/nav_tint"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/shownCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/card_bg"
+                android:id="@+id/nav_quran"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:clickable="true"
                 android:focusable="true"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="60dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/nav_pill_bg"
+                    android:duplicateParentState="true">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:duplicateParentState="true"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_nav_quran"
+                        android:tint="@color/nav_tint" />
+                </FrameLayout>
 
                 <TextView
-                    android:id="@+id/shownText"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:lineSpacingMultiplier="1.3"
-                    android:textColor="@color/fg"
-                    android:textSize="19sp" />
-
-                <TextView
-                    android:id="@+id/shownMeta"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:textColor="@color/accent"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center"
-                    android:text="اضغط على الذكر لتغييره"
-                    android:textColor="@color/muted"
+                    android:layout_marginTop="2dp"
+                    android:duplicateParentState="true"
+                    android:text="القرآن"
+                    android:textColor="@color/nav_tint"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
-    </ScrollView>
-
-    <FrameLayout
-        android:id="@+id/pocketOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#000000"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="اضغط مطولًا ثانيتين للخروج"
-            android:textColor="#2B2B2B"
-            android:textSize="14sp" />
-    </FrameLayout>
+    </LinearLayout>
 </FrameLayout>

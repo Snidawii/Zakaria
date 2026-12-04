@@ -30,6 +30,10 @@ class VolumeService : Service() {
     companion object {
         @Volatile
         var running = false
+
+        /** صفحة القبلة أو القرآن مفتوحة والشاشة شغالة: لا نعدّ. */
+        @Volatile
+        var blockCount = false
         const val ACTION_STOP = "com.abood.zakariya.STOP"
         private const val CHANNEL = "session"
         private const val NOTIF_ID = 1
@@ -100,9 +104,10 @@ class VolumeService : Service() {
                 override fun onAdjustVolume(direction: Int) {
                     if (direction == 0) return
                     val now = SystemClock.elapsedRealtime()
-                    if (now - lastPress < 120L) return
+                    if (now - lastPress < 100L) return
                     lastPress = now
-                    main.post { Store.bump(Store.currentId) }
+                    if (blockCount) return
+                    main.post { Store.bump() }
                 }
             }
             s.setPlaybackToRemote(provider)
@@ -168,12 +173,10 @@ class VolumeService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val id = Store.currentId
-        val info = Store.counters.first { it.id == id }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("الجلسة نشطة")
-            .setContentText(info.title + ": " + arabicNum(Store.count(id)))
+            .setContentText("المسبحة: " + arabicNum(Store.count()))
             .setContentIntent(open)
             .addAction(0, "إنهاء", stop)
             .setOngoing(true)

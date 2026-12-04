@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">زكريا</string>
-    <string name="widget_desc">ذكر عشوائي مع عدّاد الاستغفار والتسبيح</string>
+    <string name="widget_desc">ذكر عشوائي، والضغط عليه يبدّله</string>
+    <string name="widget_counter_desc">عدّاد المسبحة: اضغط الدائرة لتعدّ</string>
 </resources>

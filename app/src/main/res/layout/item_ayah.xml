@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/a_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layoutDirection="rtl"
+    android:lineSpacingMultiplier="1.75"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="8dp"
+    android:textAlignment="viewStart"
+    android:textColor="@color/qr_fg"
+    android:textDirection="rtl" />

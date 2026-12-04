@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg">#EEF3EA</color>
-    <color name="surface">#F9FBF6</color>
+    <color name="surface">#EBF9FBF6</color>
+    <color name="surface_solid">#F9FBF6</color>
     <color name="fg">#1D2B23</color>
-    <color name="muted">#5F7268</color>
-    <color name="line">#CBD8CC</color>
+    <color name="muted">#566A5F</color>
+    <color name="line">#C3D3C6</color>
     <color name="accent">#2C6E4F</color>
     <color name="accent_fg">#FFFFFF</color>
+    <color name="gold">#B98A2E</color>
+    <color name="ok">#2E9E6B</color>
+    <color name="pill">#332C6E4F</color>
+    <color name="nav_bg">#F6F9F3</color>
     <color name="ring_track">#D5E2D6</color>
-    <color name="icon_bg">#2C6E4F</color>
+    <color name="icon_bg">#05213F</color>
+    <color name="qr_bg">#FBF5E6</color>
+    <color name="qr_fg">#1E1A12</color>
+    <color name="qr_accent">#9A6F1E</color>
+    <color name="qr_line">#E4D9BC</color>
 </resources>
