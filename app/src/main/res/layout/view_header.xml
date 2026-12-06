@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal">
+
+    <ImageView
+        android:id="@+id/menuBtn"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/round_btn"
+        android:clickable="true"
+        android:contentDescription="القائمة"
+        android:focusable="true"
+        android:padding="10dp"
+        android:src="@drawable/ic_menu"
+        android:tint="@color/accent" />
+
+    <ImageView
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="زكريا"
+        android:src="@drawable/wordmark" />
+</LinearLayout>

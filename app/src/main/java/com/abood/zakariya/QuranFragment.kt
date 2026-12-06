@@ -29,6 +29,7 @@ class QuranFragment : Fragment(R.layout.fragment_quran) {
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        wireMenu(view)
         list = view.findViewById(R.id.qrList)
         msg = view.findViewById(R.id.qrMsg)
         credit = view.findViewById(R.id.qrCredit)

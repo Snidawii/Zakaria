@@ -5,37 +5,171 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.widget.ImageView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 
-/** الشاشة الرئيسية: ثلاث صفحات (المسبحة، القبلة، القرآن) وشريط تنقل سفلي. */
+/** الشاشة الرئيسية: أربع صفحات (المسبحة، المواقيت، القبلة، القرآن) وقائمة جانبية. */
 class MainActivity : AppCompatActivity() {
 
-    private val tags = arrayOf("tasbih", "qibla", "quran")
+    companion object {
+        /** المقدمة تظهر مرة واحدة عند بدء العملية فقط. */
+        private var introShown = false
+    }
+
+    private val tags = arrayOf("tasbih", "prayer", "qibla", "quran")
     private var current = 0
     private lateinit var items: Array<View>
+    private lateinit var drawerItems: Array<View>
+    private lateinit var drawer: DrawerLayout
+    private lateinit var drawerPanel: View
+    private lateinit var drawerTheme: ImageView
+
+    val gps = GpsHelper(this)
 
     private val notifPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            Notifier.scheduleAll(this)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
         setContentView(R.layout.activity_main)
 
+        drawer = findViewById(R.id.drawer)
+        drawerPanel = findViewById(R.id.drawerPanel)
+        drawerTheme = findViewById(R.id.drawerTheme)
+
         items = arrayOf(
             findViewById(R.id.nav_tasbih),
+            findViewById(R.id.nav_prayer),
             findViewById(R.id.nav_qibla),
             findViewById(R.id.nav_quran)
         )
         for ((i, v) in items.withIndex()) v.setOnClickListener { select(i) }
 
+        drawerItems = arrayOf(
+            findViewById(R.id.dr_tasbih),
+            findViewById(R.id.dr_prayer),
+            findViewById(R.id.dr_qibla),
+            findViewById(R.id.dr_quran)
+        )
+        for ((i, v) in drawerItems.withIndex()) {
+            v.setOnClickListener {
+                closeDrawer()
+                select(i)
+            }
+        }
+        findViewById<View>(R.id.dr_library).setOnClickListener {
+            closeDrawer()
+            startActivity(Intent(this, LibraryActivity::class.java))
+        }
+        findViewById<View>(R.id.dr_stats).setOnClickListener {
+            closeDrawer()
+            startActivity(Intent(this, StatsActivity::class.java))
+        }
+        findViewById<View>(R.id.dr_settings).setOnClickListener {
+            closeDrawer()
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        findViewById<View>(R.id.dr_about).setOnClickListener {
+            closeDrawer()
+            Dialogs.about(this)
+        }
+
+        // الشمس تحوّل للوضع الليلي، والقمر يرجّع للنهاري
+        drawerTheme.setImageResource(if (Store.darkTheme) R.drawable.ic_moon else R.drawable.ic_sun)
+        drawerTheme.setOnClickListener {
+            Store.darkTheme = !Store.darkTheme
+            Store.applyTheme()
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    drawer.isDrawerOpen(drawerPanel) -> closeDrawer()
+                    current != 0 -> select(0)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
+
         current = savedInstanceState?.getInt("tab", 0) ?: 0
         select(current)
+
+        setupIntro(savedInstanceState == null)
+        Notifier.scheduleAll(this)
+    }
+
+    private fun animationsOn(): Boolean = try {
+        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    } catch (e: Exception) {
+        true
+    }
+
+    private fun setupIntro(fresh: Boolean) {
+        val intro = findViewById<IntroView>(R.id.intro)
+        if (fresh && !introShown && animationsOn()) {
+            introShown = true
+            intro.visibility = View.VISIBLE
+            intro.onFinished = {
+                intro.visibility = View.GONE
+                onIntroDone()
+            }
+            intro.post { intro.start() }
+        } else {
+            val first = !introShown
+            introShown = true
+            intro.visibility = View.GONE
+            if (first) intro.post { onIntroDone() }
+        }
+    }
+
+    /** بعد المقدمة: دليل الاستعمال مرة واحدة، ثم طلب إذن الإشعارات. */
+    private fun onIntroDone() {
+        if (isFinishing) return
+        val sp = Store.sp
+        if (!sp.getBoolean("guide_seen", false)) {
+            sp.edit().putBoolean("guide_seen", true).apply()
+            Dialogs.guide(this) { askNotifOnce() }
+        } else {
+            askNotifOnce()
+        }
+    }
+
+    private fun askNotifOnce() {
+        val sp = Store.sp
+        if (sp.getBoolean("asked_notif", false)) return
+        sp.edit().putBoolean("asked_notif", true).apply()
+        askNotifPermission()
+    }
+
+    fun askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun openDrawer() {
+        drawer.openDrawer(drawerPanel)
+    }
+
+    private fun closeDrawer() {
+        drawer.closeDrawer(drawerPanel)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -56,7 +190,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun newFragment(i: Int): Fragment = when (i) {
         0 -> TasbihFragment()
-        1 -> QiblaFragment()
+        1 -> PrayerFragment()
+        2 -> QiblaFragment()
         else -> QuranFragment()
     }
 
@@ -76,6 +211,7 @@ class MainActivity : AppCompatActivity() {
                 tx.hide(f)
             }
             items[k].isSelected = k == i
+            drawerItems[k].isSelected = k == i
         }
         tx.commit()
         VolumeService.blockCount = i != 0
@@ -84,12 +220,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- الجلسة ----------
 
     fun startSession() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        askNotifPermission()
         ContextCompat.startForegroundService(this, Intent(this, VolumeService::class.java))
     }
 

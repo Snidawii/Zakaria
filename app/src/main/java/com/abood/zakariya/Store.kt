@@ -48,11 +48,20 @@ object Store {
             .putInt("c_$ID", c)
             .putInt("t_$ID", total() + 1)
             .apply()
+        Stats.add()
         val hit = c % MILESTONE == 0
         if (hit) Haptics.milestone(appContext) else Haptics.tick(appContext)
         notifyChanged()
         return hit
     }
+
+    // ---------- الاهتزاز ----------
+
+    var vibrationOn: Boolean
+        get() = prefs.getBoolean("vibe_on", true)
+        set(v) {
+            prefs.edit().putBoolean("vibe_on", v).apply()
+        }
 
     // ---------- الثيم ----------
 

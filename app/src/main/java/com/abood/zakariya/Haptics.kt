@@ -26,7 +26,8 @@ object Haptics {
 
     fun available(ctx: Context): Boolean = vibrator(ctx)?.hasVibrator() == true
 
-    private fun play(ctx: Context, effect: VibrationEffect) {
+    private fun play(ctx: Context, effect: VibrationEffect, force: Boolean = false) {
+        if (!force && !Store.sp.getBoolean("vibe_on", true)) return
         val v = vibrator(ctx) ?: return
         try {
                 @Suppress("DEPRECATION")
@@ -44,6 +45,15 @@ object Haptics {
                 // الاهتزاز اختياري
             }
         }
+    }
+
+    /** اختبار من الإعدادات: يعمل حتى لو الاهتزاز مطفأ. */
+    fun test(ctx: Context) {
+        play(
+            ctx,
+            VibrationEffect.createWaveform(longArrayOf(0L, 240L, 110L, 460L), intArrayOf(0, 255, 0, 255), -1),
+            true
+        )
     }
 
     /** اهتزازة قصيرة مع كل تسبيحة. */

@@ -1,25 +1,17 @@
 package com.abood.zakariya
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Bundle
-import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -28,29 +20,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** صفحة القبلة: بوصلة تعمل بدون إنترنت. */
+/** صفحة القبلة: بوصلة تعمل بدون إنترنت، وإذا لا يوجد حسّاس تعرض الاتجاه ثابتاً. */
 class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
-
-    private class City(val name: String, val lat: Double, val lon: Double)
-
-    private val cities = listOf(
-        City("الزرقاء", 32.0728, 36.0876),
-        City("عمّان", 31.9454, 35.9284),
-        City("إربد", 32.5556, 35.8500),
-        City("العقبة", 29.5321, 35.0063),
-        City("القدس", 31.7683, 35.2137),
-        City("دمشق", 33.5138, 36.2765),
-        City("بيروت", 33.8938, 35.5018),
-        City("بغداد", 33.3152, 44.3661),
-        City("الرياض", 24.7136, 46.6753),
-        City("الكويت", 29.3759, 47.9774),
-        City("الدوحة", 25.2854, 51.5310),
-        City("دبي", 25.2048, 55.2708),
-        City("القاهرة", 30.0444, 31.2357),
-        City("إسطنبول", 41.0082, 28.9784),
-        City("لندن", 51.5074, -0.1278),
-        City("نيويورك", 40.7128, -74.0060)
-    )
 
     private val kaabaLat = 21.422487
     private val kaabaLon = 39.826206
@@ -63,14 +34,17 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
     private lateinit var calib: View
     private lateinit var onboard: View
 
-    private var lat = 32.0728
-    private var lon = 36.0876
-    private var label = "الزرقاء (موقع افتراضي)"
+    private var lat = Loc.DEFAULT.lat
+    private var lon = Loc.DEFAULT.lon
+    private var label = Loc.DEFAULT.name
+    private lateinit var staticBox: TextView
+    private val locListener: () -> Unit = { if (isAdded && view != null) loadPlace() }
     private var bearing = 0f
     private var declination = 0f
 
     private var sm: SensorManager? = null
     private var rotSensor: Sensor? = null
+    private var geoRotSensor: Sensor? = null
     private var accSensor: Sensor? = null
     private var magSensor: Sensor? = null
     private var registered = false
@@ -87,34 +61,8 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
     private var lastAlignVibe = 0L
     private var lastStatus = ""
 
-    private var lm: LocationManager? = null
-    private val locListener = object : LocationListener {
-        override fun onLocationChanged(l: Location) {
-            applyLocation(l.latitude, l.longitude, "موقعك الحالي", true)
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-        }
-
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
-    }
-
-    private val permLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-            if (res.values.any { it }) {
-                fetchLocation()
-            } else {
-                Toast.makeText(
-                    requireContext(),
-                    "بدون إذن الموقع نستعمل موقعاً افتراضياً. تقدر تختار مدينتك.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        wireMenu(view)
         compass = view.findViewById(R.id.compass)
         status = view.findViewById(R.id.qStatus)
         deg = view.findViewById(R.id.qDeg)
@@ -122,20 +70,17 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
         locText = view.findViewById(R.id.qLoc)
         calib = view.findViewById(R.id.qCalib)
         onboard = view.findViewById(R.id.qOnboard)
+        staticBox = view.findViewById(R.id.qStatic)
 
-        view.findViewById<View>(R.id.qThemeBtn).setOnClickListener {
-            Store.darkTheme = !Store.darkTheme
-            Store.applyTheme()
+        val main = activity as? MainActivity
+        view.findViewById<View>(R.id.qGpsBtn).setOnClickListener { main?.gps?.use() }
+        view.findViewById<View>(R.id.qCityBtn).setOnClickListener {
+            if (main != null) CityPicker.show(main as AppCompatActivity, main.gps)
         }
-        view.findViewById<View>(R.id.qGpsBtn).setOnClickListener {
-            Store.sp.edit().putBoolean("q_manual", false).apply()
-            requestLocation()
-        }
-        view.findViewById<View>(R.id.qCityBtn).setOnClickListener { chooseCity() }
         view.findViewById<TextView>(R.id.qStart).also { it.isSelected = true }.setOnClickListener {
             Store.sp.edit().putBoolean("q_onboard", true).apply()
             onboard.visibility = View.GONE
-            requestLocation()
+            main?.gps?.use()
         }
         view.findViewById<View>(R.id.qSkip).setOnClickListener {
             Store.sp.edit().putBoolean("q_onboard", true).apply()
@@ -145,121 +90,21 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
         val ctx = requireContext()
         sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        geoRotSensor = sm?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
         accSensor = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         magSensor = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
-        compass.hasSensor = rotSensor != null || (accSensor != null && magSensor != null)
-        lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        compass.hasSensor = rotSensor != null || geoRotSensor != null ||
+            (accSensor != null && magSensor != null)
 
-        // الموقع المحفوظ
-        val sp = Store.sp
-        val sLat = sp.getString("q_lat", null)?.toDoubleOrNull()
-        val sLon = sp.getString("q_lon", null)?.toDoubleOrNull()
-        if (sLat != null && sLon != null) {
-            lat = sLat
-            lon = sLon
-            label = sp.getString("q_label", "موقع محفوظ") ?: "موقع محفوظ"
-        }
-        recompute()
-
-        if (!sp.getBoolean("q_onboard", false)) {
-            onboard.visibility = View.VISIBLE
-        } else if (!sp.getBoolean("q_manual", false) && hasLocationPermission()) {
-            fetchLocation()
-        }
+        if (!Store.sp.getBoolean("q_onboard", false)) onboard.visibility = View.VISIBLE
+        loadPlace()
     }
 
-    // ---------- الموقع ----------
-
-    private fun hasLocationPermission(): Boolean {
-        val c = requireContext()
-        return ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun requestLocation() {
-        if (hasLocationPermission()) {
-            fetchLocation()
-        } else {
-            permLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
-    }
-
-    @Suppress("DEPRECATION", "MissingPermission")
-    private fun fetchLocation() {
-        val m = lm ?: return
-        try {
-            var best: Location? = null
-            for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
-                val l = try {
-                    m.getLastKnownLocation(p)
-                } catch (e: Exception) {
-                    null
-                }
-                if (l != null && (best == null || l.time > best.time)) best = l
-            }
-            if (best != null) applyLocation(best.latitude, best.longitude, "موقعك الحالي", true)
-
-            m.removeUpdates(locListener)
-            var asked = false
-            for (p in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)) {
-                if (m.isProviderEnabled(p)) {
-                    m.requestSingleUpdate(p, locListener, Looper.getMainLooper())
-                    asked = true
-                    break
-                }
-            }
-            if (!asked && best == null) {
-                Toast.makeText(
-                    requireContext(),
-                    "فعّل خدمة الموقع (GPS) من إعدادات الجوال",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        } catch (e: Exception) {
-            // نبقى على الموقع الحالي
-        }
-    }
-
-    private fun chooseCity() {
-        val names = ArrayList<String>()
-        for (c in cities) names.add(c.name)
-        names.add("استعمال موقعي (GPS)")
-        AlertDialog.Builder(requireContext())
-            .setTitle("اختر مدينتك")
-            .setItems(names.toTypedArray()) { _, i ->
-                if (i < cities.size) {
-                    val c = cities[i]
-                    Store.sp.edit().putBoolean("q_manual", true).apply()
-                    applyLocation(c.lat, c.lon, c.name, true)
-                } else {
-                    Store.sp.edit().putBoolean("q_manual", false).apply()
-                    requestLocation()
-                }
-            }
-            .show()
-    }
-
-    private fun applyLocation(la: Double, lo: Double, name: String, save: Boolean) {
-        if (!isAdded || view == null) return
-        // إذا اخترت مدينة يدوياً نتجاهل تحديثات GPS
-        if (name == "موقعك الحالي" && Store.sp.getBoolean("q_manual", false)) return
-        lat = la
-        lon = lo
-        label = name
-        if (save) {
-            Store.sp.edit()
-                .putString("q_lat", la.toString())
-                .putString("q_lon", lo.toString())
-                .putString("q_label", name)
-                .apply()
-        }
+    private fun loadPlace() {
+        val p = Loc.current()
+        lat = p.lat
+        lon = p.lon
+        label = p.name
         recompute()
     }
 
@@ -287,7 +132,21 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
         deg.text = arabicNum(bearing.roundToInt()) + "°"
         dist.text = arabicDigits(groupThousands(km.roundToInt())) + " كم"
         locText.text = "الموقع: $label"
+        if (!compass.hasSensor) {
+            staticBox.visibility = View.VISIBLE
+            staticBox.text = "اتجاه القبلة من " + label + ":\n" +
+                arabicNum(bearing.roundToInt()) + "° من الشمال (" + directionName(bearing) + ")\n" +
+                "المسافة إلى الكعبة: " + arabicDigits(groupThousands(km.roundToInt())) + " كم\n" +
+                "جوالك بدون حسّاس بوصلة، فاستعمل بوصلة حقيقية أو الشمس للتوجّه."
+        } else {
+            staticBox.visibility = View.GONE
+        }
         updateStatus()
+    }
+
+    private fun directionName(b: Float): String {
+        val names = arrayOf("الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي")
+        return names[(((b + 22.5f) % 360f) / 45f).toInt().coerceIn(0, 7)]
     }
 
     private fun groupThousands(n: Int): String =
@@ -299,11 +158,14 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
 
     private fun shouldRun(): Boolean = resumedFlag && !isHidden
 
+    private fun rotationSensor(): Sensor? = rotSensor ?: geoRotSensor
+
     private fun updateSensors() {
         val m = sm ?: return
         if (shouldRun() && !registered) {
-            if (rotSensor != null) {
-                m.registerListener(this, rotSensor, SensorManager.SENSOR_DELAY_GAME)
+            val rs = rotationSensor()
+            if (rs != null) {
+                m.registerListener(this, rs, SensorManager.SENSOR_DELAY_GAME)
                 if (magSensor != null) m.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_UI)
                 registered = true
             } else if (accSensor != null && magSensor != null) {
@@ -320,11 +182,14 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
     override fun onResume() {
         super.onResume()
         resumedFlag = true
+        Loc.addListener(locListener)
+        loadPlace()
         updateSensors()
     }
 
     override fun onPause() {
         resumedFlag = false
+        Loc.removeListener(locListener)
         updateSensors()
         super.onPause()
     }
@@ -337,11 +202,6 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
     override fun onDestroyView() {
         sm?.unregisterListener(this)
         registered = false
-        try {
-            lm?.removeUpdates(locListener)
-        } catch (e: Exception) {
-            // لا شيء
-        }
         super.onDestroyView()
     }
 
@@ -354,17 +214,17 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
 
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
-            Sensor.TYPE_ROTATION_VECTOR -> {
+            Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
                 SensorManager.getRotationMatrixFromVector(rot, e.values)
                 handleMatrix(rot)
             }
             Sensor.TYPE_ACCELEROMETER -> {
-                if (rotSensor != null) return
+                if (rotationSensor() != null) return
                 for (i in 0..2) grav[i] = if (haveGrav) grav[i] + 0.15f * (e.values[i] - grav[i]) else e.values[i]
                 haveGrav = true
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
-                if (rotSensor != null) return
+                if (rotationSensor() != null) return
                 for (i in 0..2) geo[i] = if (haveGeo) geo[i] + 0.15f * (e.values[i] - geo[i]) else e.values[i]
                 haveGeo = true
                 if (haveGrav && SensorManager.getRotationMatrix(rot, null, grav, geo)) handleMatrix(rot)
@@ -405,7 +265,7 @@ class QiblaFragment : Fragment(R.layout.fragment_qibla), SensorEventListener {
         if (!isAdded || view == null) return
         val diff = ((bearing - heading + 540f) % 360f) - 180f
         val text = when {
-            !compass.hasSensor -> "الجهاز لا يحتوي حسّاس بوصلة"
+            !compass.hasSensor -> "لا يوجد حسّاس بوصلة · الاتجاه أدناه ثابت"
             aligned -> "أنت باتجاه القبلة ✓"
             diff > 0 -> "دُر يميناً " + arabicNum(abs(diff).roundToInt()) + "°"
             else -> "دُر يساراً " + arabicNum(abs(diff).roundToInt()) + "°"

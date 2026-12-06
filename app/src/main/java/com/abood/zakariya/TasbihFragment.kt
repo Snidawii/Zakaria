@@ -13,7 +13,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -56,17 +55,13 @@ class TasbihFragment : Fragment(R.layout.fragment_tasbih) {
         shownText = view.findViewById(R.id.shownText)
         shownMeta = view.findViewById(R.id.shownMeta)
 
-        view.findViewById<View>(R.id.themeBtn).setOnClickListener {
-            Store.darkTheme = !Store.darkTheme
-            Store.applyTheme()
-        }
+        wireMenu(view)
         view.findViewById<View>(R.id.shownCard).setOnClickListener { Store.nextRandom() }
         view.findViewById<View>(R.id.addBtn).setOnClickListener { showAddDialog() }
         view.findViewById<View>(R.id.libBtn).setOnClickListener {
             startActivity(Intent(requireContext(), LibraryActivity::class.java))
         }
         resetBtn.setOnClickListener { onReset() }
-        view.findViewById<View>(R.id.vibeBtn).setOnClickListener { testVibration() }
 
         ring.onPress = { down ->
             val s = if (down) 0.95f else 1f
@@ -131,15 +126,15 @@ class TasbihFragment : Fragment(R.layout.fragment_tasbih) {
 
         val on = VolumeService.running
         statusText.text = if (on) {
-            "الجلسة نشطة · أزرار الصوت تعدّ · اضغط مطوّلاً للإنهاء"
+            "الجلسة نشطة"
         } else {
-            "المس الدائرة لتبدأ الجلسة"
+            "المس الدائرة للبدء"
         }
         val dot = ContextCompat.getColor(requireContext(), if (on) R.color.ok else R.color.muted)
         statusDot.backgroundTintList = ColorStateList.valueOf(dot)
 
         totalText.text = "المجموع الكلي: " + arabicNum(Store.total())
-        resetBtn.text = if (resetArmed) "اضغط للتأكيد" else "تصفير"
+        resetBtn.text = if (resetArmed) "اضغط للتأكيد" else "↺ تصفير"
 
         val d = Store.shownDhikr()
         shownText.text = d.text
@@ -156,20 +151,6 @@ class TasbihFragment : Fragment(R.layout.fragment_tasbih) {
             render(false)
             handler.postDelayed(disarm, 3000L)
         }
-    }
-
-    private fun testVibration() {
-        val ctx = requireContext()
-        if (!Haptics.available(ctx)) {
-            Toast.makeText(ctx, "هذا الجهاز لا يدعم الاهتزاز", Toast.LENGTH_LONG).show()
-            return
-        }
-        Haptics.milestone(ctx)
-        Toast.makeText(
-            ctx,
-            "إذا ما اهتزّ الجوال: افحص إعدادات الاهتزاز، ووضع توفير الطاقة، والوضع الصامت",
-            Toast.LENGTH_LONG
-        ).show()
     }
 
     private fun showAddDialog() {

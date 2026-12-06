@@ -7,9 +7,12 @@
     android:paddingHorizontal="16dp"
     android:paddingTop="14dp">
 
+    <include layout="@layout/view_header" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
         android:text="القرآن الكريم"
         android:textColor="@color/fg"
         android:textSize="26sp"
