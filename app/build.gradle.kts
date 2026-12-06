@@ -1,3 +1,4 @@
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,15 +16,30 @@ android {
         versionName = "2.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(
+                System.getenv("ZAKARIYA_KEYSTORE_PATH")
+                    ?: "zakariya-release.jks"
+            )
+            storePassword = System.getenv("ZAKARIYA_STORE_PASSWORD")
+            keyAlias = "zakariya"
+            keyPassword = System.getenv("ZAKARIYA_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     kotlinOptions {
         jvmTarget = "17"
     }
