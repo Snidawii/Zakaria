@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,30 +15,33 @@ android {
         versionName = "2.0"
     }
 
+    // التوقيع: القيم تأتي من متغيرات البيئة (أسرار جيت هب). بدونها يُبنى release غير موقّع.
+    val ksPath = System.getenv("ZAKARIYA_KEYSTORE_PATH")
+    val ksStorePass = System.getenv("ZAKARIYA_STORE_PASSWORD")
+    val ksKeyPass = System.getenv("ZAKARIYA_KEY_PASSWORD")
+    val canSign = !ksPath.isNullOrEmpty() && !ksStorePass.isNullOrEmpty() && !ksKeyPass.isNullOrEmpty()
+
     signingConfigs {
-        create("release") {
-            storeFile = file(
-                System.getenv("ZAKARIYA_KEYSTORE_PATH")
-                    ?: "zakariya-release.jks"
-            )
-            storePassword = System.getenv("ZAKARIYA_STORE_PASSWORD")
-            keyAlias = "zakariya"
-            keyPassword = System.getenv("ZAKARIYA_KEY_PASSWORD")
+        if (canSign) {
+            create("release") {
+                storeFile = file(ksPath!!)
+                storePassword = ksStorePass
+                keyAlias = "zakariya"
+                keyPassword = ksKeyPass
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
+            if (canSign) signingConfig = signingConfigs.getByName("release")
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
     kotlinOptions {
         jvmTarget = "17"
     }
