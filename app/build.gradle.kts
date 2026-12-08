@@ -1,6 +1,6 @@
 plugins {
-    id("com.android.application") version "8.5.2" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -15,7 +15,6 @@ android {
         versionName = "2.0"
     }
 
-    // التوقيع: القيم تأتي من متغيرات البيئة (أسرار جيت هب). بدونها يُبنى release غير موقّع.
     val ksPath = System.getenv("ZAKARIYA_KEYSTORE_PATH")
     val ksStorePass = System.getenv("ZAKARIYA_STORE_PASSWORD")
     val ksKeyPass = System.getenv("ZAKARIYA_KEY_PASSWORD")
