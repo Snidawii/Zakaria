@@ -20,8 +20,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Fetch Quran text
-        run: python3 tools/fetch_quran.py app/src/main/assets
+      - name: Fetch Quran pages and tafsir (optional)
+        continue-on-error: true
+        run: python3 tools/fetch_mushaf_data.py app/src/main/assets
 
       - name: Fetch cities database (optional)
         continue-on-error: true
