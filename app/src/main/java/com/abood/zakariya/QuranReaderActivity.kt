@@ -14,6 +14,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import android.content.Intent
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -24,6 +26,8 @@ class QuranReaderActivity : AppCompatActivity() {
 
     private var surah = 1
     private var size = 28f
+    /** صار للمستخدم علامة يدوية: لا نكتب فوقها موضع القراءة التلقائي. */
+    var markSet = false
     private lateinit var list: RecyclerView
     private lateinit var lm: LinearLayoutManager
     private lateinit var adapter: AyahAdapter
@@ -50,6 +54,11 @@ class QuranReaderActivity : AppCompatActivity() {
         findViewById<View>(R.id.rdMinus).setOnClickListener { changeSize(-2f) }
         findViewById<View>(R.id.rdPlus).setOnClickListener { changeSize(2f) }
 
+        if (!Store.sp.getBoolean("q_quote_hint", false)) {
+            Toast.makeText(this, "اضغط مطولاً على أي آية لعرض الخيارات: نسخ، تفسير، اقتباس صورة، مشاركة الصفحة", Toast.LENGTH_LONG).show()
+            Store.sp.edit().putBoolean("q_quote_hint", true).apply()
+        }
+
         list = findViewById(R.id.rdList)
         lm = LinearLayoutManager(this)
         list.layoutManager = lm
@@ -57,6 +66,17 @@ class QuranReaderActivity : AppCompatActivity() {
         list.adapter = adapter
         // الموضع 0 هو عنوان السورة، والآية n في الموضع n
         list.post { lm.scrollToPositionWithOffset(if (ayah <= 1) 0 else ayah, 0) }
+    }
+
+    private fun showAyahMenu(n: Int) {
+        AyahSheet.show(this, surah, n)
+    }
+
+    private fun copyAyah(n: Int) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val body = Quran.text(surah, n) + " ﴿" + arabicNum(n) + "﴾ [" + Quran.surahName(surah) + "]"
+        cm.setPrimaryClip(ClipData.newPlainText("آية", body))
+        Toast.makeText(this, "تم نسخ الآية", Toast.LENGTH_SHORT).show()
     }
 
     private fun changeSize(delta: Float) {
@@ -72,7 +92,7 @@ class QuranReaderActivity : AppCompatActivity() {
 
     override fun onPause() {
         VolumeService.blockCount = false
-        if (::lm.isInitialized) {
+        if (::lm.isInitialized && !markSet) {
             val p = lm.findFirstVisibleItemPosition()
             if (p >= 0) {
                 Store.sp.edit()
@@ -128,12 +148,10 @@ class QuranReaderActivity : AppCompatActivity() {
             tv.typeface = tf
             tv.textSize = size
             tv.justificationMode = Layout.JUSTIFICATION_MODE_INTER_WORD
+            tv.setOnClickListener(null)
+            tv.isClickable = false
             tv.setOnLongClickListener {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val body = Quran.text(surah, n) + " ﴿" + arabicNum(n) + "﴾ [" +
-                    Quran.surahName(surah) + "]"
-                cm.setPrimaryClip(ClipData.newPlainText("آية", body))
-                Toast.makeText(this@QuranReaderActivity, "تم نسخ الآية", Toast.LENGTH_SHORT).show()
+                showAyahMenu(n)
                 true
             }
         }

@@ -59,7 +59,9 @@ object Dialogs {
             append("المدن: بيانات GeoNames (geonames.org) برخصة CC-BY 4.0.\n\n")
             append("القرآن الكريم: ")
             append(if (quranSrc.isNotEmpty()) quranSrc else "نص المصحف المضمّن في التطبيق")
-            append("\nالخط: Amiri Quran (رخصة SIL OFL).\n\n")
+            append("\nالتفسير: التفسير الميسّر (مجمع الملك فهد لطباعة المصحف الشريف) عبر مصدر مفتوح، ويُحمَّل وقت البناء.\n")
+            append("حدود الصفحات: ترقيم مصحف المدينة من بيانات Tanzil.\n")
+            append("الخط: Amiri Quran (رخصة SIL OFL).\n\n")
             append("لا يجمع التطبيق أي بيانات عنك، والموقع يُستعمل داخل جهازك فقط.")
         }
         AlertDialog.Builder(ctx)
