@@ -25,6 +25,9 @@ jobs:
       - name: Fetch Quran pages and tafsir (optional)
         continue-on-error: true
         run: python3 tools/fetch_mushaf_data.py app/src/main/assets
+      - name: Fetch reciters list (optional)
+        continue-on-error: true
+        run: python3 tools/fetch_reciters.py app/src/main/assets
 
       - name: Fetch cities database (optional)
         continue-on-error: true
