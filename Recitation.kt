@@ -8,23 +8,50 @@ import androidx.core.content.ContextCompat
 /** حالة التلاوة المشتركة بين الخدمة وواجهة القراءة، وقائمة القرّاء. */
 object Recitation {
 
-    class Reciter(val id: String, val name: String, val kbps: Int)
+    /** id = اسم المجلد في everyayah.com */
+    class Reciter(val id: String, val name: String)
 
-    /** معرّفات النسخ من cdn.islamic.network (تلاوة آية آية). */
-    val RECITERS: List<Reciter> = listOf(
-        Reciter("ar.alafasy", "مشاري العفاسي", 128),
-        Reciter("ar.husary", "محمود خليل الحصري", 128),
-        Reciter("ar.minshawi", "محمد صديق المنشاوي (مرتّل)", 128),
-        Reciter("ar.minshawimujawwad", "محمد صديق المنشاوي (مجوّد)", 64),
-        Reciter("ar.abdulbasit", "عبد الباسط عبد الصمد (مرتّل)", 192),
-        Reciter("ar.abdulbasitmujawwad", "عبد الباسط عبد الصمد (مجوّد)", 192),
-        Reciter("ar.sudais", "عبد الرحمن السديس", 192),
-        Reciter("ar.shuraim", "سعود الشريم", 128),
-        Reciter("ar.hudhaify", "علي الحذيفي", 128),
-        Reciter("ar.ajamy", "أحمد بن علي العجمي", 128),
-        Reciter("ar.muhammadayoub", "محمد أيوب", 128),
-        Reciter("ar.muhammadjibreel", "محمد جبريل", 128)
+    /** قائمة احتياطية صغيرة تُستعمل إن لم يُحمَّل assets/reciters.txt وقت البناء. */
+    private val FALLBACK: List<Reciter> = listOf(
+        Reciter("Husary_128kbps", "محمود خليل الحصري (مرتّل)"),
+        Reciter("Abdul_Basit_Murattal_192kbps", "عبد الباسط عبد الصمد (مرتّل)"),
+        Reciter("Minshawy_Murattal_128kbps", "محمد صديق المنشاوي (مرتّل)"),
+        Reciter("Abdurrahmaan_As-Sudais_192kbps", "عبد الرحمن السديس"),
+        Reciter("Saood_ash-Shuraym_128kbps", "سعود الشريم"),
+        Reciter("Maher_AlMuaiqly_64kbps", "ماهر المعيقلي"),
+        Reciter("Ghamadi_40kbps", "سعد الغامدي"),
+        Reciter("Hudhaify_128kbps", "علي الحذيفي"),
+        Reciter("Yasser_Ad-Dussary_128kbps", "ياسر الدوسري"),
+        Reciter("Salah_Al_Budair_128kbps", "صلاح البدير"),
+        Reciter("Muhammad_Ayyoub_128kbps", "محمد أيوب"),
+        Reciter("Muhammad_Jibreel_128kbps", "محمد جبريل")
     )
+
+    @Volatile
+    var RECITERS: List<Reciter> = FALLBACK
+        private set
+    private var loaded = false
+
+    /** يقرأ assets/reciters.txt (folder|name). آمن للاستدعاء أكثر من مرة. */
+    @Synchronized
+    fun init(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        try {
+            val out = ArrayList<Reciter>()
+            ctx.applicationContext.assets.open("reciters.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                for (raw in lines) {
+                    val l = raw.trim()
+                    if (l.isEmpty() || l.startsWith("#")) continue
+                    val p = l.split('|', limit = 2)
+                    if (p.size == 2 && p[0].isNotBlank() && p[1].isNotBlank()) out.add(Reciter(p[0].trim(), p[1].trim()))
+                }
+            }
+            if (out.size >= 3) RECITERS = out
+        } catch (e: Exception) {
+            // نبقى على القائمة الاحتياطية
+        }
+    }
 
     const val ACTION_PLAY = "com.abood.zakariya.REC_PLAY"
     const val ACTION_TOGGLE = "com.abood.zakariya.REC_TOGGLE"
@@ -54,8 +81,13 @@ object Recitation {
         for (l in ArrayList(listeners)) l()
     }
 
-    fun reciter(): Reciter =
-        RECITERS[Store.sp.getInt("rc_reciter", 0).coerceIn(0, RECITERS.size - 1)]
+    private fun currentIndex(): Int {
+        val saved = Store.sp.getString("rc_rec", null)
+        val i = RECITERS.indexOfFirst { it.id == saved }
+        return if (i >= 0) i else 0
+    }
+
+    fun reciter(): Reciter = RECITERS[currentIndex()]
 
     var autoNext: Boolean
         get() = Store.sp.getBoolean("rc_auto", true)
@@ -93,11 +125,12 @@ object Recitation {
     }
 
     fun pickReciter(ctx: Context, onDone: (() -> Unit)? = null) {
-        val cur = Store.sp.getInt("rc_reciter", 0).coerceIn(0, RECITERS.size - 1)
+        val list = RECITERS
+        val cur = currentIndex()
         AlertDialog.Builder(ctx)
             .setTitle("اختر القارئ")
-            .setSingleChoiceItems(RECITERS.map { it.name }.toTypedArray(), cur) { dlg, i ->
-                Store.sp.edit().putInt("rc_reciter", i).apply()
+            .setSingleChoiceItems(list.map { it.name }.toTypedArray(), cur) { dlg, i ->
+                Store.sp.edit().putString("rc_rec", list[i].id).apply()
                 dlg.dismiss()
                 if (active) start(ctx, surah, ayah)
                 onDone?.invoke()

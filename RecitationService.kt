@@ -44,6 +44,7 @@ class RecitationService : Service() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Recitation.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "التلاوة", NotificationManager.IMPORTANCE_LOW)
@@ -107,10 +108,11 @@ class RecitationService : Service() {
         releasePlayer()
         publish(true, false)
         val reciter = Recitation.reciter()
-        val num = Recitation.number(s, a)
+        val cs = s
+        val ca = a
         val ctx = applicationContext
         io.execute {
-            val f = AudioCache.get(ctx, reciter, num)
+            val f = AudioCache.get(ctx, reciter, cs, ca)
             main.post {
                 if (g != gen) return@post
                 if (f == null) {
@@ -174,7 +176,7 @@ class RecitationService : Service() {
         }
         val reciter = Recitation.reciter()
         val ctx = applicationContext
-        io.execute { AudioCache.get(ctx, reciter, Recitation.number(ns, na)) }
+        io.execute { AudioCache.get(ctx, reciter, ns, na) }
     }
 
     private fun onDone() {

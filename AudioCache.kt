@@ -19,40 +19,38 @@ object AudioCache {
     }
 
     /** يُستدعى من خيط خلفي فقط. يرجع null عند الفشل. */
-    fun get(ctx: Context, r: Recitation.Reciter, number: Int): File? {
+    fun get(ctx: Context, r: Recitation.Reciter, surah: Int, ayah: Int): File? {
+        val name = String.format(java.util.Locale.US, "%03d%03d", surah, ayah)
         val folder = File(dir(ctx), r.id)
         folder.mkdirs()
-        val f = File(folder, "$number.mp3")
+        val f = File(folder, "$name.mp3")
         if (f.exists() && f.length() > 2000) {
             f.setLastModified(System.currentTimeMillis())
             return f
         }
-        val rates = listOf(r.kbps, 128, 64).distinct()
-        for (kbps in rates) {
-            val tmp = File(folder, "$number.tmp")
-            try {
-                val url = URL("https://cdn.islamic.network/quran/audio/$kbps/${r.id}/$number.mp3")
-                val c = url.openConnection() as HttpURLConnection
-                c.connectTimeout = 15000
-                c.readTimeout = 20000
-                c.setRequestProperty("User-Agent", "Zakariya-Android")
-                if (c.responseCode != 200) {
-                    c.disconnect()
-                    continue
-                }
-                c.inputStream.use { input ->
-                    FileOutputStream(tmp).use { out -> input.copyTo(out) }
-                }
+        val tmp = File(folder, "$name.tmp")
+        try {
+            val url = URL("https://everyayah.com/data/" + r.id + "/" + name + ".mp3")
+            val c = url.openConnection() as HttpURLConnection
+            c.connectTimeout = 15000
+            c.readTimeout = 20000
+            c.setRequestProperty("User-Agent", "Zakariya-Android")
+            if (c.responseCode != 200) {
                 c.disconnect()
-                if (tmp.length() > 2000 && tmp.renameTo(f)) {
-                    trim(ctx)
-                    return f
-                }
-            } catch (e: Exception) {
-                // نجرّب الجودة التالية
-            } finally {
-                if (tmp.exists()) tmp.delete()
+                return null
             }
+            c.inputStream.use { input ->
+                FileOutputStream(tmp).use { out -> input.copyTo(out) }
+            }
+            c.disconnect()
+            if (tmp.length() > 2000 && tmp.renameTo(f)) {
+                trim(ctx)
+                return f
+            }
+        } catch (e: Exception) {
+            // نرجع null
+        } finally {
+            if (tmp.exists()) tmp.delete()
         }
         return null
     }

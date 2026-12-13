@@ -40,6 +40,7 @@ class QuranReaderActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        Recitation.init(this)
         setContentView(R.layout.activity_quran_reader)
         window.statusBarColor = ContextCompat.getColor(this, R.color.qr_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.qr_bg)

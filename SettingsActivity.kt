@@ -290,7 +290,7 @@ class SettingsActivity : AppCompatActivity() {
             AudioCache.clear(this)
             render()
         }
-        info(c, "تُبثّ التلاوة من cdn.islamic.network وتُحفظ مؤقتاً على الجهاز بعد أول استماع.")
+        info(c, "تُبثّ التلاوة آية آية من everyayah.com وتُحفظ مؤقتاً على الجهاز بعد أول استماع.")
 
         // تذكير التسبيح
         section("تذكير التسبيح")
