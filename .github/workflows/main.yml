@@ -14,6 +14,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Apply update zips (zakariya-v*-ALL.zip at repo root)
+        run: |
+          shopt -s nullglob
+          for z in zakariya-v*-ALL.zip; do
+            echo "Applying $z"
+            unzip -o -q "$z"
+          done
+          # ملفات قديمة لم تعد مستعملة
+          rm -f app/src/main/res/drawable-nodpi/ic_launcher_background.png \
+                app/src/main/res/drawable-nodpi/ic_launcher_foreground.png \
+                app/src/main/res/drawable-nodpi/wordmark_light.png \
+                app/src/main/res/drawable-nodpi/wordmark_labels.png
+          ls app/src/main/res/drawable-nodpi app/src/main/res/values | head -40
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
