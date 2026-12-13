@@ -131,8 +131,8 @@ object AyahSheet {
         list.orientation = LinearLayout.VERTICAL
         list.setBackgroundResource(R.drawable.card_bg)
         val barColors = intArrayOf(
-            Color.parseColor("#4CAF7A"), Color.parseColor("#4A90E2"),
-            Color.parseColor("#3FB6C9"), Color.parseColor("#E0605A")
+            Color.parseColor("#D9B24C"), Color.parseColor("#B88A22"),
+            Color.parseColor("#E8CF8A"), Color.parseColor("#8C6A1C")
         )
         var idx = 0
         fun rowItem(title: String, onClick: () -> Unit) {

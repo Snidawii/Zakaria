@@ -65,16 +65,41 @@ object Store {
 
     // ---------- الثيم ----------
 
-    var darkTheme: Boolean
-        get() = prefs.getBoolean("dark", false)
+    /** ٠ = نفس الهاتف، ١ = نهاري، ٢ = ليلي */
+    var themeMode: Int
+        get() {
+            if (prefs.contains("theme_mode")) return prefs.getInt("theme_mode", 0).coerceIn(0, 2)
+            if (prefs.contains("dark")) return if (prefs.getBoolean("dark", false)) 2 else 1
+            return 0
+        }
         set(v) {
-            prefs.edit().putBoolean("dark", v).apply()
+            prefs.edit().putInt("theme_mode", v.coerceIn(0, 2)).apply()
             notifyChanged()
         }
 
+    /** الوضع الليلي الفعلي الآن (يراعي «نفس الهاتف»). */
+    val darkTheme: Boolean
+        get() = when (themeMode) {
+            1 -> false
+            2 -> true
+            else -> (appContext.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+
+    fun themeModeName(m: Int = themeMode): String = when (m) {
+        1 -> "نهاري"
+        2 -> "ليلي"
+        else -> "نفس الهاتف"
+    }
+
     fun applyTheme() {
         AppCompatDelegate.setDefaultNightMode(
-            if (darkTheme) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            when (themeMode) {
+                1 -> AppCompatDelegate.MODE_NIGHT_NO
+                2 -> AppCompatDelegate.MODE_NIGHT_YES
+                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
         )
     }
 

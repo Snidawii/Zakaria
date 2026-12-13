@@ -5,9 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.widget.Toast
 import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,11 +85,13 @@ class MainActivity : AppCompatActivity() {
             Dialogs.about(this)
         }
 
-        // الشمس تحوّل للوضع الليلي، والقمر يرجّع للنهاري
-        drawerTheme.setImageResource(if (Store.darkTheme) R.drawable.ic_moon else R.drawable.ic_sun)
+        // زر الوضع يدوّر: نفس الهاتف ← نهاري ← ليلي
+        updateThemeIcon()
         drawerTheme.setOnClickListener {
-            Store.darkTheme = !Store.darkTheme
+            Store.themeMode = (Store.themeMode + 1) % 3
+            Toast.makeText(this, "المظهر: " + Store.themeModeName(), Toast.LENGTH_SHORT).show()
             Store.applyTheme()
+            updateThemeIcon()
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -112,18 +114,22 @@ class MainActivity : AppCompatActivity() {
         Notifier.scheduleAll(this)
     }
 
-    private fun animationsOn(): Boolean = try {
-        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    } catch (e: Exception) {
-        true
+    private fun updateThemeIcon() {
+        drawerTheme.setImageResource(
+            when (Store.themeMode) {
+                1 -> R.drawable.ic_sun
+                2 -> R.drawable.ic_moon
+                else -> R.drawable.ic_auto
+            }
+        )
     }
 
     private fun setupIntro(fresh: Boolean) {
         val intro = findViewById<IntroView>(R.id.intro)
-        if (fresh && !introShown && animationsOn()) {
-            introShown = true
+        if (fresh) {
             intro.visibility = View.VISIBLE
             intro.onFinished = {
+                introShown = true
                 intro.visibility = View.GONE
                 onIntroDone()
             }
@@ -175,6 +181,11 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("tab", current)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) LauncherIcon.sync(this)
     }
 
     override fun onResume() {

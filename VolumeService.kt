@@ -175,6 +175,7 @@ class VolumeService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setColor(0xFFD9B24C.toInt())
             .setContentTitle("الجلسة نشطة")
             .setContentText("المسبحة: " + arabicNum(Store.count()))
             .setContentIntent(open)

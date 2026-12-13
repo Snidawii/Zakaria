@@ -59,6 +59,11 @@ class SettingsActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) LauncherIcon.sync(this)
+    }
+
     // ---------- بناء الواجهة ----------
 
     private fun px(v: Int) = (v * dp).toInt()
@@ -189,6 +194,21 @@ class SettingsActivity : AppCompatActivity() {
         box.removeAllViews()
         val sp = Store.sp
         val place = Loc.current()
+
+        // المظهر
+        section("المظهر")
+        val ac = card()
+        row(ac, "مظهر التطبيق", Store.themeModeName()) {
+            choice("مظهر التطبيق", listOf("نفس الهاتف", "نهاري (أبيض وذهبي)", "ليلي (أسود وذهبي)"), Store.themeMode) {
+                Store.themeMode = it
+                Store.applyTheme()
+            }
+        }
+        switchRow(
+            ac, "أيقونة الهاتف حسب المظهر",
+            "تتحوّل بين أسود وذهبي وأبيض وذهبي عند الخروج من التطبيق، وقد تتأخر بعض اللانشرات في إظهارها",
+            "icon_follow", true
+        )
 
         // عام
         section("عام")

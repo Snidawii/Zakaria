@@ -349,6 +349,7 @@ class RecitationService : Service() {
         }
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setColor(0xFFD9B24C.toInt())
             .setContentTitle("التلاوة · " + Recitation.reciter().name)
             .setContentText(status)
             .setContentIntent(open)

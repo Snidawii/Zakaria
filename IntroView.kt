@@ -3,28 +3,27 @@ package com.abood.zakariya
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import androidx.core.content.ContextCompat
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
- * المقدمة: قطع كلمة «زكريا» تتطاير من كل اتجاه وتتركّب، ثم تظهر لوحة الأيقونة
- * خلفها بتوهّج وشرارات، ثم تتلاشى المقدمة وتظهر الصفحة الرئيسية.
- * القطع تُبنى وقت التشغيل من wordmark_light بقناع wordmark_labels (رقم القطعة في القناة الحمراء).
+ * شاشة البداية: شعار التطبيق، ذكر عشوائي بخط المصحف، ودائرة تحميل تمتلئ خلال ٢٫٦ ثانية،
+ * ثم تتلاشى (المجموع ٣ ثوانٍ كحد أقصى). الألوان تتبع الوضع الليلي/النهاري.
  */
 class IntroView @JvmOverloads constructor(
     context: Context,
@@ -33,180 +32,165 @@ class IntroView @JvmOverloads constructor(
 
     var onFinished: (() -> Unit)? = null
 
-    private class Piece(
-        val bmp: Bitmap, val tcx: Float, val tcy: Float, val delay: Long,
-        val ang: Float, val dist: Float, val rot0: Float, val s0: Float
-    )
+    companion object {
+        private const val T_PROGRESS_START = 350L
+        private const val T_PROGRESS_END = 2650L
+        private const val T_TOTAL = 3000L
+        private const val T_SKIP_AFTER = 700L
 
-    private val pieces = ArrayList<Piece>()
-    private var wmW = 1
-    private var wmH = 1
-    private var plateBmp: Bitmap? = null
-    private var plateShader: BitmapShader? = null
-
-    private val d = resources.displayMetrics.density
-    private val cBg = ContextCompat.getColor(context, R.color.icon_bg)
-    private val cGold = ContextCompat.getColor(context, R.color.gold)
-
-    private val bgPaint = Paint().apply { color = cBg }
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val piecePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        color = cGold
+        private val FALLBACK = listOf(
+            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+            "لَا إِلَهَ إِلَّا اللَّهُ",
+            "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+            "اللَّهُ أَكْبَرُ"
+        )
     }
 
-    private val over = OvershootInterpolator(1.3f)
-    private val decel = DecelerateInterpolator(2f)
+    private val d = resources.displayMetrics.density
+    private val cBg = ContextCompat.getColor(context, R.color.bg)
+    private val cAccent = ContextCompat.getColor(context, R.color.accent)
+    private val cGold = ContextCompat.getColor(context, R.color.gold)
+    private val cTrack = ContextCompat.getColor(context, R.color.ring_track)
+
+    private val bgPaint = Paint().apply { color = cBg }
+    private val patPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * d
+        color = cGold
+    }
+    private val ornPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cGold }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f * d
+        color = cTrack
+    }
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f * d
+        strokeCap = Paint.Cap.ROUND
+        color = cAccent
+    }
+
+    private var pattern: Bitmap? = null
+    private var logo: Bitmap? = null
+    private var dhikr: String = ""
+    private var layout: StaticLayout? = null
+    private var logoRect = RectF()
+    private var textTop = 0f
+    private var ringCx = 0f
+    private var ringCy = 0f
+    private val ringR = 15f * d
+    private val arcRect = RectF()
+    private val diamond = Path()
 
     private var t0 = 0L
     private var running = false
     private var finished = false
 
-    private companion object {
-        const val FLY_DUR = 760L
-        const val STAGGER = 36L
-        const val PLATE_AT = 1450L
-        const val PLATE_DUR = 520L
-        const val FADE_AT = 2350L
-        const val TOTAL = 2850L
-        const val SPARKS = 16
+    init {
+        try {
+            val o = BitmapFactory.Options().apply { inSampleSize = 2 }
+            pattern = BitmapFactory.decodeResource(resources, R.drawable.bg_main, o)
+            logo = BitmapFactory.decodeResource(resources, R.drawable.logo)
+        } catch (e: Throwable) {
+            // نكمل بدون صور
+        }
+        dhikr = pickDhikr()
+        textPaint.typeface = Quran.typeface(context)
+        textPaint.color = cAccent
+    }
+
+    /** ذكر عشوائي من assets/intro_adhkar.txt، ولا يتكرر الذي قبله. */
+    private fun pickDhikr(): String {
+        val list = ArrayList<String>()
+        try {
+            context.assets.open("intro_adhkar.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                for (raw in lines) {
+                    val l = raw.trim()
+                    if (l.isNotEmpty() && !l.startsWith("#")) list.add(l)
+                }
+            }
+        } catch (e: Exception) {
+            // قائمة احتياطية
+        }
+        if (list.isEmpty()) list.addAll(FALLBACK)
+        var last = ""
+        try {
+            last = Store.sp.getString("intro_last", "") ?: ""
+        } catch (e: Exception) {
+            // لم يُهيَّأ Store بعد
+        }
+        val pool = list.filter { it != last }
+        val pick = (if (pool.isEmpty()) list else pool).random()
+        try {
+            Store.sp.edit().putString("intro_last", pick).apply()
+        } catch (e: Exception) {
+            // اختياري
+        }
+        return pick
     }
 
     fun start() {
-        if (running || finished) return
-        buildPieces()
-        if (pieces.isEmpty() || width <= 0 || height <= 0) {
-            finish()
-            return
-        }
-        layoutPlate()
-        running = true
         t0 = SystemClock.uptimeMillis()
+        running = true
+        finished = false
+        alpha = 1f
         postInvalidateOnAnimation()
-    }
-
-    private fun buildPieces() {
-        try {
-            val o = BitmapFactory.Options()
-            o.inScaled = false
-            o.inPreferredConfig = Bitmap.Config.ARGB_8888
-            val wm = BitmapFactory.decodeResource(resources, R.drawable.wordmark_light, o) ?: return
-            val lb = BitmapFactory.decodeResource(resources, R.drawable.wordmark_labels, o) ?: return
-            if (wm.width != lb.width || wm.height != lb.height) return
-            val w = wm.width
-            val h = wm.height
-            wmW = w
-            wmH = h
-            val a = IntArray(w * h)
-            val l = IntArray(w * h)
-            wm.getPixels(a, 0, w, 0, 0, w, h)
-            lb.getPixels(l, 0, w, 0, 0, w, h)
-            wm.recycle()
-            lb.recycle()
-
-            var maxId = 0
-            for (v in l) {
-                val id = v and 0xFF
-                if (id > maxId) maxId = id
-            }
-            if (maxId == 0) return
-            val minX = IntArray(maxId + 1) { w }
-            val maxX = IntArray(maxId + 1) { -1 }
-            val minY = IntArray(maxId + 1) { h }
-            val maxY = IntArray(maxId + 1) { -1 }
-            for (y in 0 until h) {
-                for (x in 0 until w) {
-                    val id = l[y * w + x] and 0xFF
-                    if (id == 0) continue
-                    if (x < minX[id]) minX[id] = x
-                    if (x > maxX[id]) maxX[id] = x
-                    if (y < minY[id]) minY[id] = y
-                    if (y > maxY[id]) maxY[id] = y
-                }
-            }
-
-            class Raw(val bmp: Bitmap, val cx: Float, val cy: Float)
-
-            val raws = ArrayList<Raw>()
-            for (id in 1..maxId) {
-                if (maxX[id] < 0) continue
-                val bw = maxX[id] - minX[id] + 1
-                val bh = maxY[id] - minY[id] + 1
-                val px = IntArray(bw * bh)
-                for (y in 0 until bh) {
-                    for (x in 0 until bw) {
-                        val sx = minX[id] + x
-                        val sy = minY[id] + y
-                        if ((l[sy * w + sx] and 0xFF) == id) px[y * bw + x] = a[sy * w + sx]
-                    }
-                }
-                val bmp = Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
-                raws.add(Raw(bmp, minX[id] + bw / 2f, minY[id] + bh / 2f))
-            }
-            // من اليمين لليسار: القطع اليمنى تدخل أولاً
-            raws.sortByDescending { it.cx }
-            val rnd = java.util.Random(11L)
-            for ((rank, r) in raws.withIndex()) {
-                pieces.add(
-                    Piece(
-                        r.bmp, r.cx, r.cy, rank * STAGGER,
-                        (rnd.nextFloat() * 2f * Math.PI).toFloat(),
-                        0.6f + 0.5f * rnd.nextFloat(),
-                        (rnd.nextFloat() - 0.5f) * 320f,
-                        0.5f + 1.1f * rnd.nextFloat()
-                    )
-                )
-            }
-        } catch (e: Throwable) {
-            pieces.clear()
-        }
-    }
-
-    private fun plateSize(): Float = min(width, height) * 0.5f
-
-    private fun layoutPlate() {
-        val p = plateSize()
-        try {
-            if (plateBmp == null) {
-                val o = BitmapFactory.Options()
-                o.inScaled = false
-                plateBmp = BitmapFactory.decodeResource(resources, R.drawable.ic_launcher_background, o)
-            }
-            val b = plateBmp
-            if (b != null) {
-                val sh = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                val m = Matrix()
-                m.setScale(p / b.width, p / b.height)
-                m.postTranslate(-p / 2f, -p / 2f)
-                sh.setLocalMatrix(m)
-                platePaint.shader = sh
-                plateShader = sh
-            } else {
-                platePaint.color = cBg
-            }
-        } catch (e: Throwable) {
-            platePaint.color = cBg
-        }
-        glowPaint.shader = RadialGradient(
-            0f, 0f, p * 0.95f,
-            intArrayOf(
-                (cGold and 0x00FFFFFF) or (0x66 shl 24),
-                cGold and 0x00FFFFFF
-            ),
-            floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP
-        )
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (running && w > 0 && h > 0) layoutPlate()
+        if (w <= 0 || h <= 0) return
+        val logoSize = min(w * 0.46f, h * 0.30f)
+        val cx = w / 2f
+        val ly = h * 0.12f
+        logoRect.set(cx - logoSize / 2, ly, cx + logoSize / 2, ly + logoSize)
+
+        val maxW = (w * 0.80f).toInt()
+        fun build(sp: Float): StaticLayout {
+            textPaint.textSize = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics
+            )
+            return StaticLayout.Builder.obtain(dhikr, 0, dhikr.length, textPaint, maxW)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(0f, 1.25f)
+                .build()
+        }
+        var sp = 34f
+        var lay = build(sp)
+        while (lay.lineCount > 3 && sp > 18f) {
+            sp -= 2f
+            lay = build(sp)
+        }
+        layout = lay
+        textTop = logoRect.bottom + h * 0.085f
+        ringCx = cx
+        ringCy = min(h * 0.88f, textTop + lay.height + h * 0.12f)
+        arcRect.set(ringCx - ringR, ringCy - ringR, ringCx + ringR, ringCy + ringR)
+        glowPaint.shader = RadialGradient(
+            cx, logoRect.centerY(), logoSize * 0.95f,
+            intArrayOf(withAlpha(cGold, 70), withAlpha(cGold, 0)),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+    }
+
+    private fun withAlpha(c: Int, a: Int): Int =
+        (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
+
+    private fun ease(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
+        if (e.action == MotionEvent.ACTION_UP && running &&
+            SystemClock.uptimeMillis() - t0 > T_SKIP_AFTER
+        ) {
             performClick()
             finish()
         }
@@ -222,10 +206,6 @@ class IntroView @JvmOverloads constructor(
         if (finished) return
         finished = true
         running = false
-        for (p in pieces) p.bmp.recycle()
-        pieces.clear()
-        plateBmp?.recycle()
-        plateBmp = null
         onFinished?.invoke()
     }
 
@@ -235,80 +215,81 @@ class IntroView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (!running || finished) return
-        val t = SystemClock.uptimeMillis() - t0
         val w = width.toFloat()
         val h = height.toFloat()
-        val fade = if (t > FADE_AT) 1f - ((t - FADE_AT).toFloat() / (TOTAL - FADE_AT)).coerceIn(0f, 1f) else 1f
+        val t = if (running) SystemClock.uptimeMillis() - t0 else 0L
 
-        bgPaint.alpha = (255 * fade).toInt()
         canvas.drawRect(0f, 0f, w, h, bgPaint)
+        pattern?.let {
+            canvas.drawBitmap(it, null, RectF(0f, 0f, w, h), patPaint)
+        }
 
-        val p = plateSize()
-        val cx = w / 2f
-        val cy = h * 0.45f
-        val k = 0.58f * p / wmW
-
-        // لوحة الأيقونة
-        val pp = ((t - PLATE_AT).toFloat() / PLATE_DUR).coerceIn(0f, 1f)
-        if (pp > 0f) {
-            val e = decel.getInterpolation(pp)
-            val grow = if (t > FADE_AT) 1f + 0.06f * (1f - fade) else 1f
-            val s = (0.82f + 0.18f * e) * grow
+        // الشعار: يظهر بنعومة مع تكبير خفيف
+        val lp = ease(t / 550f)
+        val logoBmp = logo
+        if (logoBmp != null) {
+            glowPaint.alpha = (255 * lp).toInt()
+            canvas.drawCircle(logoRect.centerX(), logoRect.centerY(), logoRect.width() * 0.95f, glowPaint)
+            val sc = 0.92f + 0.08f * lp
             canvas.save()
-            canvas.translate(cx, cy)
-            canvas.scale(s, s)
-            glowPaint.alpha = (255 * e * fade).toInt()
-            canvas.drawCircle(0f, 0f, p * 0.95f, glowPaint)
-            platePaint.alpha = (255 * e * fade).toInt()
-            canvas.drawRoundRect(-p / 2f, -p / 2f, p / 2f, p / 2f, p * 0.22f, p * 0.22f, platePaint)
+            canvas.scale(sc, sc, logoRect.centerX(), logoRect.centerY())
+            logoPaint.alpha = (255 * lp).toInt()
+            canvas.drawBitmap(logoBmp, null, logoRect, logoPaint)
             canvas.restore()
         }
 
-        // القطع
-        val ox = cx - wmW * k / 2f
-        val oy = cy - wmH * k / 2f
-        val far = max(w, h) * 0.6f
-        for (pc in pieces) {
-            val pr = ((t - pc.delay).toFloat() / FLY_DUR).coerceIn(0f, 1f)
-            if (pr <= 0f) continue
-            val e = over.getInterpolation(pr)
-            val tx = ox + pc.tcx * k
-            val ty = oy + pc.tcy * k
-            val sx = tx + cos(pc.ang) * pc.dist * far
-            val sy = ty + sin(pc.ang) * pc.dist * far
-            val x = sx + (tx - sx) * e
-            val y = sy + (ty - sy) * e
-            val rot = pc.rot0 * (1f - e)
-            val sc = (pc.s0 + (1f - pc.s0) * e) * k
-            piecePaint.alpha = (255 * min(1f, pr * 3f) * fade).toInt()
+        // الذكر مع زخرفتين
+        val tp = ease((t - 250f) / 650f)
+        val lay = layout
+        if (lay != null && tp > 0f) {
+            val shift = (1f - tp) * 12f * d
+            val a = (255 * tp).toInt()
+            val cx = w / 2f
+            val lw = w * 0.30f
+            val gap = 18f * d
+            val topY = textTop - gap + shift
+            val botY = textTop + lay.height + gap + shift
+            linePaint.alpha = (200 * tp).toInt()
+            ornPaint.alpha = a
+            for (y in floatArrayOf(topY, botY)) {
+                canvas.drawLine(cx - lw - 8f * d, y, cx - 8f * d, y, linePaint)
+                canvas.drawLine(cx + 8f * d, y, cx + lw + 8f * d, y, linePaint)
+                diamond.reset()
+                diamond.moveTo(cx, y - 4f * d)
+                diamond.lineTo(cx + 4f * d, y)
+                diamond.lineTo(cx, y + 4f * d)
+                diamond.lineTo(cx - 4f * d, y)
+                diamond.close()
+                canvas.drawPath(diamond, ornPaint)
+            }
+            textPaint.alpha = a
             canvas.save()
-            canvas.translate(x, y)
-            canvas.rotate(rot)
-            canvas.scale(sc, sc)
-            canvas.drawBitmap(pc.bmp, -pc.bmp.width / 2f, -pc.bmp.height / 2f, piecePaint)
+            canvas.translate((w - lay.width) / 2f, textTop + shift)
+            lay.draw(canvas)
             canvas.restore()
         }
 
-        // شرارات ذهبية حول اللوحة
-        val st = t - (PLATE_AT + 150L)
-        if (st > 0L) {
-            val life = 650f
-            val a = (st / life).coerceIn(0f, 1f)
-            if (a < 1f) {
-                for (i in 0 until SPARKS) {
-                    val ang = (2.0 * Math.PI * i / SPARKS).toFloat() + 0.2f
-                    val speed = (110f + (i * 37 % 90)) * d
-                    val r0 = p * 0.5f + speed * (st / 1000f)
-                    val x0 = cx + cos(ang) * r0
-                    val y0 = cy + sin(ang) * r0
-                    sparkPaint.alpha = (255 * (1f - a) * (1f - a) * fade).toInt()
-                    sparkPaint.strokeWidth = (2.2f + (i % 3)) * d
-                    canvas.drawLine(x0, y0, x0 - cos(ang) * 10f * d, y0 - sin(ang) * 10f * d, sparkPaint)
-                }
+        // دائرة التحميل
+        val rp = ease((t - 200f) / 350f)
+        if (rp > 0f) {
+            trackPaint.alpha = (255 * rp).toInt()
+            arcPaint.alpha = (255 * rp).toInt()
+            canvas.drawCircle(ringCx, ringCy, ringR, trackPaint)
+            val prog = ease((t - T_PROGRESS_START).toFloat() / (T_PROGRESS_END - T_PROGRESS_START))
+            canvas.drawArc(arcRect, -90f, 360f * max(prog, 0.04f), false, arcPaint)
+        }
+
+        // التلاشي الأخير ثم الانتهاء
+        if (running) {
+            if (t >= T_PROGRESS_END) {
+                alpha = 1f - ease((t - T_PROGRESS_END).toFloat() / (T_TOTAL - T_PROGRESS_END))
+            }
+            if (t >= T_TOTAL) {
+                alpha = 0f
+                finish()
+            } else {
+                postInvalidateOnAnimation()
             }
         }
-
-        if (t >= TOTAL) finish() else postInvalidateOnAnimation()
     }
 }

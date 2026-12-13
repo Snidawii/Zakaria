@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- الوضع النهاري: أبيض وذهبي -->
+    <color name="bg">#FFFFFF</color>
+    <color name="surface">#F2FBF7EC</color>
+    <color name="surface_solid">#FBF7EC</color>
+    <color name="fg">#1C1710</color>
+    <color name="muted">#7A6B4A</color>
+    <color name="line">#E6DCC0</color>
+    <color name="accent">#A67C1A</color>
+    <color name="accent_fg">#FFFFFF</color>
+    <color name="gold">#B88A22</color>
+    <color name="ok">#3E9C6B</color>
+    <color name="pill">#26A67C1A</color>
+    <color name="nav_bg">#FCFAF4</color>
+    <color name="ring_track">#EFE6CB</color>
+    <color name="icon_bg">#FFFFFF</color>
+    <color name="qr_bg">#FFFFFF</color>
+    <color name="qr_fg">#1C1710</color>
+    <color name="qr_accent">#A67C1A</color>
+    <color name="qr_line">#EADFC3</color>
+    <color name="launcher_bg_dark">#000000</color>
+    <color name="launcher_bg_light">#FFFFFF</color>
+</resources>
