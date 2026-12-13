@@ -21,6 +21,7 @@ class DhikrAdapter(
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val text: TextView = v.findViewById(R.id.d_text)
         val meta: TextView = v.findViewById(R.id.d_meta)
+        val extra: TextView = v.findViewById(R.id.d_extra)
     }
 
     private var data: List<Dhikr> = emptyList()
@@ -42,6 +43,9 @@ class DhikrAdapter(
         holder.text.text = d.text
         val base = if (d.source.isNotEmpty()) d.category + " · " + d.source else d.category
         holder.meta.text = if (d.custom) base + " · اضغط مطولًا للحذف" else base
+        val ex = d.extra()
+        holder.extra.text = ex
+        holder.extra.visibility = if (ex.isEmpty()) View.GONE else View.VISIBLE
         holder.itemView.setOnClickListener { onTap(d) }
         holder.itemView.setOnLongClickListener {
             onLong(d)
@@ -95,7 +99,8 @@ class LibraryActivity : AppCompatActivity() {
             items
         } else {
             items.filter {
-                normalizeArabic(it.text).contains(q) || normalizeArabic(it.category).contains(q)
+                normalizeArabic(it.text).contains(q) || normalizeArabic(it.category).contains(q) ||
+                    normalizeArabic(it.fadl).contains(q)
             }
         }
         adapter.submit(out)

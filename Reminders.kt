@@ -9,8 +9,15 @@ import kotlin.math.abs
 /** تذكيرات التسبيح: رسائل من assets/reminders.txt بأوقات عشوائية ثابتة لكل يوم. */
 object Reminders {
 
-    class Msg(val text: String, val source: String) {
-        fun body(): String = if (source.isNotEmpty()) "$text\n— $source" else text
+    class Msg(val text: String, val source: String, val count: String = "", val fadl: String = "") {
+        /** يظهر السطر الأول في الإشعار المطوي، والباقي عند فتحه. */
+        fun body(): String {
+            val sb = StringBuilder(text)
+            if (source.isNotEmpty()) sb.append("\n— ").append(source)
+            if (count.isNotEmpty()) sb.append("\nالعدد: ").append(count)
+            if (fadl.isNotEmpty()) sb.append("\n").append(fadl)
+            return sb.toString()
+        }
     }
 
     private var cached: List<Msg>? = null
@@ -29,6 +36,16 @@ object Reminders {
             }
         } catch (e: Exception) {
             // نكمل بقائمة احتياطية
+        }
+        // أذكار المكتبة القصيرة التي لها عدد وفضل، فتناسب حجم الإشعار
+        try {
+            for (d in Library.builtin(ctx)) {
+                if (d.count.isNotEmpty() && d.fadl.isNotEmpty() && d.text.length <= 170 && d.fadl.length <= 140) {
+                    out.add(Msg(d.text, d.source, d.count, d.fadl))
+                }
+            }
+        } catch (e: Exception) {
+            // نكتفي بالرسائل الأساسية
         }
         if (out.isEmpty()) out.add(Msg("سبحان الله وبحمده، سبحان الله العظيم", ""))
         cached = out

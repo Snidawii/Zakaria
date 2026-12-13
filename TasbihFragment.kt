@@ -138,7 +138,8 @@ class TasbihFragment : Fragment(R.layout.fragment_tasbih) {
 
         val d = Store.shownDhikr()
         shownText.text = d.text
-        shownMeta.text = if (d.source.isNotEmpty()) d.category + " · " + d.source else d.category
+        val base = if (d.source.isNotEmpty()) d.category + " · " + d.source else d.category
+        shownMeta.text = if (d.count.isNotEmpty()) base + " · " + d.count else base
     }
 
     private fun onReset() {

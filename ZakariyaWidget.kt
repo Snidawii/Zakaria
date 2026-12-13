@@ -28,6 +28,10 @@ class ZakariyaWidget : AppWidgetProvider() {
             val d = Store.shownDhikr()
             rv.setTextViewText(R.id.w_text, d.text)
             rv.setTextColor(R.id.w_text, WidgetPalette.fg)
+            val ex = d.extra()
+            rv.setTextViewText(R.id.w_extra, ex)
+            rv.setTextColor(R.id.w_extra, WidgetPalette.muted)
+            rv.setViewVisibility(R.id.w_extra, if (ex.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
             rv.setTextColor(R.id.w_open, WidgetPalette.gold)
             rv.setTextColor(R.id.w_hint, WidgetPalette.muted)
             val next = PendingIntent.getBroadcast(
