@@ -280,6 +280,18 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        // التلاوة
+        section("التلاوة")
+        c = card()
+        row(c, "القارئ", Recitation.reciter().name) { Recitation.pickReciter(this) { render() } }
+        switchRow(c, "متابعة تلقائية", "بعد انتهاء الآية تبدأ التالية حتى نهاية السورة", "rc_auto", true)
+        val mb = AudioCache.size(this) / (1024 * 1024)
+        row(c, "مسح التلاوات المحفوظة مؤقتاً", arabicNum(mb.toInt()) + " ميغابايت") {
+            AudioCache.clear(this)
+            render()
+        }
+        info(c, "تُبثّ التلاوة من cdn.islamic.network وتُحفظ مؤقتاً على الجهاز بعد أول استماع.")
+
         // تذكير التسبيح
         section("تذكير التسبيح")
         c = card()
