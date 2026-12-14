@@ -25,7 +25,8 @@ jobs:
           rm -f app/src/main/res/drawable-nodpi/ic_launcher_background.png \
                 app/src/main/res/drawable-nodpi/ic_launcher_foreground.png \
                 app/src/main/res/drawable-nodpi/wordmark_light.png \
-                app/src/main/res/drawable-nodpi/wordmark_labels.png
+                app/src/main/res/drawable-nodpi/wordmark_labels.png \
+                app/src/main/assets/adhkar2.txt
           ls app/src/main/res/drawable-nodpi app/src/main/res/values | head -40
 
       - uses: actions/setup-java@v5
