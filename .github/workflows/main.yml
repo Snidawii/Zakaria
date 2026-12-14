@@ -40,6 +40,13 @@ jobs:
       - name: Fetch Quran pages and tafsir (optional)
         continue-on-error: true
         run: python3 tools/fetch_mushaf_data.py app/src/main/assets
+      - name: Fetch mushaf page layout and fonts (optional)
+        continue-on-error: true
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+        run: python3 tools/fetch_mushaf_v2.py app/src/main/assets
+
       - name: Fetch reciters list (optional)
         continue-on-error: true
         run: python3 tools/fetch_reciters.py app/src/main/assets
