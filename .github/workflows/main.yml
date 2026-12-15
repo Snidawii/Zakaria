@@ -26,7 +26,10 @@ jobs:
                 app/src/main/res/drawable-nodpi/ic_launcher_foreground.png \
                 app/src/main/res/drawable-nodpi/wordmark_light.png \
                 app/src/main/res/drawable-nodpi/wordmark_labels.png \
-                app/src/main/assets/adhkar2.txt
+                app/src/main/assets/adhkar2.txt \
+                app/src/main/java/com/abood/zakariya/CounterWidget.kt \
+                app/src/main/res/xml/counter_widget_info.xml \
+                app/src/main/res/layout/widget_counter.xml
           ls app/src/main/res/drawable-nodpi app/src/main/res/values | head -40
 
       - uses: actions/setup-java@v5
