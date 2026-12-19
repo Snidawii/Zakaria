@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -64,6 +64,28 @@ jobs:
           mkdir -p app/src/main/assets/fonts
           curl -fsSL -o app/src/main/assets/fonts/AmiriQuran-Regular.ttf \
             https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf
+
+      - name: Build fast Tasmee encoder once (optional)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if gh release view tasmee-fast-v1 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "fast encoder already published"
+            exit 0
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q onnx onnxruntime numpy
+          mkdir -p work && cd work
+          for p in onnx/encoder_model.onnx encoder_model.onnx; do
+            if curl -fL --retry 3 -o encoder_full.onnx "https://huggingface.co/yaltaieh/whisper-base-ar-quran-onnx/resolve/main/$p"; then
+              break
+            fi
+          done
+          "$RUNNER_TEMP/venv/bin/python" ../tools/make_fast_encoder.py 10
+          gh release create tasmee-fast-v1 encoder_fast.onnx --repo "$GITHUB_REPOSITORY" \
+            --title "Tasmee fast encoder" --notes "Shorter-window Whisper encoder (auto-built)."
 
       - uses: gradle/actions/setup-gradle@v4
         with:
