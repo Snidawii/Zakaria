@@ -50,6 +50,25 @@ jobs:
           QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
         run: python3 tools/fetch_mushaf_v2.py app/src/main/assets
 
+      - name: Publish mushaf fonts as a release and slim the APK (optional)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          F=app/src/main/assets/mushaf_fonts
+          if ! gh release view mushaf-fonts-v1 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            n=$(ls "$F"/p*.ttf 2>/dev/null | wc -l)
+            if [ "$n" -ne 604 ]; then echo "fonts missing ($n of 604)"; exit 1; fi
+            (cd "$F" && zip -q -9 "$GITHUB_WORKSPACE/mushaf-fonts.zip" p*.ttf)
+            ls -l mushaf-fonts.zip
+            gh release create mushaf-fonts-v1 mushaf-fonts.zip --repo "$GITHUB_REPOSITORY" \
+              --title "Mushaf page fonts" --notes "Per-page Madani mushaf fonts (auto-built). Downloaded inside the app."
+          fi
+          gh release view mushaf-fonts-v1 --repo "$GITHUB_REPOSITORY" > /dev/null
+          rm -rf "$F"
+          echo "fonts removed from the APK (the app downloads them)"
+
       - name: Fetch reciters list (optional)
         continue-on-error: true
         run: python3 tools/fetch_reciters.py app/src/main/assets
